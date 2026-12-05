@@ -305,6 +305,50 @@
       box-shadow: 0 5px 18px #0005;
     }
 
+    /* Стили блока анализа видео */
+    .analysis-video {
+      display: block;
+      width: min(100%, 700px);
+      margin: 16px 0;
+      border-radius: 14px;
+      background: #000;
+    }
+
+    .file-input {
+      display: block;
+      max-width: 100%;
+      margin: 14px 0;
+      color: var(--text);
+    }
+
+    .analyze-button {
+      padding: 11px 16px;
+      border: 0;
+      border-radius: 12px;
+      background: #6652d7;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .analyze-button:disabled {
+      cursor: wait;
+      opacity: 0.6;
+    }
+
+    .analysis-status {
+      color: var(--muted);
+    }
+
+    .analysis-results {
+      padding-left: 22px;
+    }
+
+    .analysis-results li {
+      margin: 8px 0;
+    }
+
     @media (max-width: 600px) {
       .header {
         padding: 10px 14px;
@@ -339,9 +383,15 @@
 
     <nav class="header-nav" aria-label="Навигация">
       <a href="#forms">Пхумсэ</a>
+      <a href="#analysis">Разбор видео</a>
       <a href="#about">О сайте</a>
-      <button class="round-button" id="theme-button" type="button"
-              aria-label="Сменить тему" title="Сменить тему">☀</button>
+      <button
+        class="round-button"
+        id="theme-button"
+        type="button"
+        aria-label="Сменить тему"
+        title="Сменить тему"
+      >☀</button>
     </nav>
   </header>
 
@@ -362,8 +412,13 @@
       </p>
 
       <div class="controls">
-        <input class="search" id="search" type="search"
-               placeholder="Найти пхумсэ…" aria-label="Найти пхумсэ">
+        <input
+          class="search"
+          id="search"
+          type="search"
+          placeholder="Найти пхумсэ…"
+          aria-label="Найти пхумсэ"
+        >
 
         <div class="filters" aria-label="Фильтр пхумсэ">
           <button class="filter active" type="button" data-filter="all">Все</button>
@@ -376,21 +431,69 @@
       <p class="empty" id="empty">Ничего не найдено. Попробуй другой запрос.</p>
     </section>
 
+    <section class="section" id="analysis">
+      <h2>Разбор видео поединка</h2>
+
+      <p class="section-note">
+        Экспериментальная функция: анализирует примерное положение тела
+        на отдельных кадрах. Подсказки могут быть неточными и не заменяют
+        разбор с тренером.
+      </p>
+
+      <label for="fight-video">Выбери видео на своём устройстве:</label>
+
+      <input
+        class="file-input"
+        id="fight-video"
+        type="file"
+        accept="video/*"
+      >
+
+      <video
+        class="analysis-video"
+        id="analysis-video"
+        controls
+        playsinline
+      ></video>
+
+      <button
+        class="analyze-button"
+        id="analyze-video"
+        type="button"
+        disabled
+      >
+        Анализировать видео
+      </button>
+
+      <p class="analysis-status" id="analysis-status" aria-live="polite">
+        Сначала выбери видео.
+      </p>
+
+      <ul class="analysis-results" id="analysis-results"></ul>
+    </section>
+
     <section class="section" id="about">
       <h2>О материалах</h2>
+
       <p class="section-note">
         Страница создана как самостоятельный учебный справочник.
         Формулировки и оформление отличаются от сайта-источника.
         Видео не копируются: ссылка открывает исходную страницу,
         где нужно выбрать нужное пхумсэ.
       </p>
+
       <p>
         Источник видеоматериалов:
-        <a class="source-link" href="https://sakhalgo.github.io/tkd/"
-           target="_blank" rel="noopener noreferrer">
+        <a
+          class="source-link"
+          href="https://sakhalgo.github.io/tkd/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           sakhalgo.github.io/tkd/
         </a>
       </p>
+
       <p class="section-note">
         Символику и требования к аттестации сверяй с материалами своего клуба
         и тренером: учебные программы и транслитерация могут различаться.
@@ -402,8 +505,13 @@
     Учебный справочник по пхумсэ WT
   </footer>
 
-  <button class="to-top" id="to-top" type="button"
-          aria-label="Наверх" title="Наверх">↑</button>
+  <button
+    class="to-top"
+    id="to-top"
+    type="button"
+    aria-label="Наверх"
+    title="Наверх"
+  >↑</button>
 
   <script>
     const sourceUrl = "https://sakhalgo.github.io/tkd/";
@@ -596,10 +704,12 @@
           <p class="symbol">${form.symbol}</p>
           <p class="description">${form.description}</p>
 
-          <a class="video-link"
-             href="${sourceUrl}"
-             target="_blank"
-             rel="noopener noreferrer">
+          <a
+            class="video-link"
+            href="${sourceUrl}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <span>
               ▶ Видеоматериалы
               <small>Откроется сайт-источник; найди там эту форму</small>
@@ -646,6 +756,290 @@
     });
 
     renderCards();
+  </script>
+
+  <script type="module">
+    import {
+      FilesetResolver,
+      PoseLandmarker
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+    const fileInput = document.getElementById("fight-video");
+    const video = document.getElementById("analysis-video");
+    const analyzeButton = document.getElementById("analyze-video");
+    const status = document.getElementById("analysis-status");
+    const resultsList = document.getElementById("analysis-results");
+
+    let videoUrl = null;
+    let poseLandmarker = null;
+
+    function showMessages(messages) {
+      resultsList.replaceChildren();
+
+      for (const message of messages) {
+        const item = document.createElement("li");
+        item.textContent = message;
+        resultsList.appendChild(item);
+      }
+    }
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files?.[0];
+
+      if (!file) return;
+
+      if (videoUrl) {
+        URL.revokeObjectURL(videoUrl);
+      }
+
+      videoUrl = URL.createObjectURL(file);
+      video.src = videoUrl;
+      video.load();
+
+      analyzeButton.disabled = true;
+      status.textContent = "Загружаю видео…";
+      showMessages([]);
+
+      video.onloadedmetadata = () => {
+        analyzeButton.disabled = false;
+        status.textContent =
+          `Видео загружено. Длительность: ${Math.round(video.duration)} сек.`;
+      };
+
+      video.onerror = () => {
+        status.textContent =
+          "Не удалось открыть этот видеофайл. Попробуй другой формат.";
+      };
+    });
+
+    async function loadPoseModel() {
+      if (poseLandmarker) return poseLandmarker;
+
+      status.textContent = "Загружаю модель распознавания поз…";
+
+      const vision = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+      );
+
+      poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"
+        },
+        runningMode: "VIDEO",
+        numPoses: 1
+      });
+
+      return poseLandmarker;
+    }
+
+    function waitForSeek(time) {
+      if (Math.abs(video.currentTime - time) < 0.01) {
+        return new Promise(resolve => requestAnimationFrame(resolve));
+      }
+
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          reject(new Error("Не удалось переместиться к нужному кадру."));
+        }, 5000);
+
+        video.addEventListener("seeked", () => {
+          clearTimeout(timeout);
+          resolve();
+        }, { once: true });
+
+        video.currentTime = time;
+      });
+    }
+
+    function getFrameChecks(landmarks) {
+      const leftShoulder = landmarks[11];
+      const rightShoulder = landmarks[12];
+      const leftWrist = landmarks[15];
+      const rightWrist = landmarks[16];
+      const leftHip = landmarks[23];
+      const rightHip = landmarks[24];
+      const leftAnkle = landmarks[27];
+      const rightAnkle = landmarks[28];
+
+      const points = [
+        leftShoulder,
+        rightShoulder,
+        leftWrist,
+        rightWrist,
+        leftHip,
+        rightHip
+      ];
+
+      const visible = points.every(point => (point?.visibility ?? 0) > 0.45);
+
+      if (!visible) return null;
+
+      const bothHandsLow =
+        leftWrist.y > leftShoulder.y + 0.22 &&
+        rightWrist.y > rightShoulder.y + 0.22;
+
+      const shoulderCenterX = (leftShoulder.x + rightShoulder.x) / 2;
+      const hipCenterX = (leftHip.x + rightHip.x) / 2;
+      const shoulderCenterY = (leftShoulder.y + rightShoulder.y) / 2;
+      const hipCenterY = (leftHip.y + rightHip.y) / 2;
+
+      const torsoHeight = Math.max(
+        Math.abs(shoulderCenterY - hipCenterY),
+        0.01
+      );
+
+      const leaning =
+        Math.abs(shoulderCenterX - hipCenterX) / torsoHeight > 0.3;
+
+      let narrowStance = null;
+
+      if (
+        (leftAnkle?.visibility ?? 0) > 0.45 &&
+        (rightAnkle?.visibility ?? 0) > 0.45
+      ) {
+        const ankleDistance = Math.hypot(
+          leftAnkle.x - rightAnkle.x,
+          leftAnkle.y - rightAnkle.y
+        );
+
+        const shoulderDistance = Math.hypot(
+          leftShoulder.x - rightShoulder.x,
+          leftShoulder.y - rightShoulder.y
+        );
+
+        narrowStance =
+          ankleDistance / Math.max(shoulderDistance, 0.01) < 0.75;
+      }
+
+      return {
+        bothHandsLow,
+        leaning,
+        narrowStance
+      };
+    }
+
+    analyzeButton.addEventListener("click", async () => {
+      if (!video.src || !Number.isFinite(video.duration)) {
+        status.textContent = "Сначала выбери видео.";
+        return;
+      }
+
+      analyzeButton.disabled = true;
+      video.pause();
+      showMessages([]);
+
+      try {
+        const landmarker = await loadPoseModel();
+
+        // Для демонстрации анализируются первые 45 секунд.
+        const duration = Math.min(video.duration, 45);
+        const step = 0.75;
+
+        const totals = {
+          checked: 0,
+          handsLow: 0,
+          leaning: 0,
+          narrowStance: 0,
+          feetVisible: 0
+        };
+
+        status.textContent = "Проверяю отдельные кадры видео…";
+
+        for (let time = 0; time < duration; time += step) {
+          await waitForSeek(time);
+
+          const detection = landmarker.detectForVideo(
+            video,
+            Math.round(time * 1000)
+          );
+
+          const landmarks = detection.landmarks?.[0];
+          if (!landmarks) continue;
+
+          const checks = getFrameChecks(landmarks);
+          if (!checks) continue;
+
+          totals.checked++;
+
+          if (checks.bothHandsLow) totals.handsLow++;
+          if (checks.leaning) totals.leaning++;
+
+          if (checks.narrowStance !== null) {
+            totals.feetVisible++;
+
+            if (checks.narrowStance) {
+              totals.narrowStance++;
+            }
+          }
+        }
+
+        if (totals.checked === 0) {
+          status.textContent =
+            "Не удалось уверенно распознать спортсмена. Попробуй видео, где человек виден целиком и хорошо освещён.";
+          return;
+        }
+
+        const percent = value =>
+          Math.round((value / totals.checked) * 100);
+
+        const messages = [];
+
+        if (percent(totals.handsLow) >= 45) {
+          messages.push(
+            "На многих проверенных кадрах обе кисти находятся ниже плеч. Проверь с тренером, возвращаются ли руки в защитное положение после действий."
+          );
+        } else {
+          messages.push(
+            "По этому приблизительному признаку положение рук часто оставалось выше уровня плеч. Это не является оценкой правильности техники."
+          );
+        }
+
+        if (percent(totals.leaning) >= 35) {
+          messages.push(
+            "На части кадров заметен наклон корпуса в сторону. Пересмотри эти моменты вместе с тренером: ракурс камеры может влиять на результат."
+          );
+        } else {
+          messages.push(
+            "Сильный боковой наклон корпуса встречался нечасто по оценке модели. Это не подтверждает правильность всех движений."
+          );
+        }
+
+        if (totals.feetVisible >= 5) {
+          const narrowPercent = Math.round(
+            (totals.narrowStance / totals.feetVisible) * 100
+          );
+
+          if (narrowPercent >= 45) {
+            messages.push(
+              "На части кадров стопы выглядят близко друг к другу относительно ширины плеч. Проверь устойчивость стойки с тренером."
+            );
+          } else {
+            messages.push(
+              "По видимым кадрам стопы не выглядели постоянно сближенными. Оценка приблизительная и зависит от ракурса."
+            );
+          }
+        } else {
+          messages.push(
+            "Стопы были видны не на всех кадрах, поэтому оценить стойку ног не получилось. Для следующей записи попробуй снимать спортсмена целиком."
+          );
+        }
+
+        messages.push(
+          `Проверено кадров: ${totals.checked}. Анализировались только первые ${Math.round(duration)} секунд.`
+        );
+
+        showMessages(messages);
+        status.textContent =
+          "Готово. Это автоматические подсказки, а не заключение тренера.";
+      } catch (error) {
+        console.error(error);
+        status.textContent =
+          "Не удалось выполнить анализ. Проверь подключение к интернету и попробуй запустить сайт через локальный сервер.";
+      } finally {
+        analyzeButton.disabled = false;
+      }
+    });
   </script>
 </body>
 </html>
